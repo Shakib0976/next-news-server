@@ -2,7 +2,7 @@ const express = require('express')
 const cors = require('cors')
 const app = express()
 const port = process.env.PORT || 5000;
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config()
 
 
@@ -27,7 +27,7 @@ const client = new MongoClient(uri, {
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
-        // await client.connect();
+        await client.connect();
 
 
         const db = client.db("next-news-project");
@@ -42,11 +42,53 @@ async function run() {
         });
 
         //  POST new news
+
         app.post("/news", async (req, res) => {
-            const newArticle = req.body;
-            const result = await newsCollection.insertOne(newArticle);
-            res.send(result);
+            try {
+                const newCoffee = req.body;
+                const result = await newsCollection.insertOne(newCoffee);
+                res.status(201).send(result);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: "Error adding coffee" });
+            }
         });
+
+
+        const { ObjectId } = require("mongodb");
+
+        // GET single coffee
+        // GET single news by ID
+        app.get("/news/:id", async (req, res) => {
+            try {
+                const { id } = req.params;
+
+                // Check if valid MongoDB ObjectId
+                if (ObjectId.isValid(id)) {
+                    const query = { _id: new ObjectId(id) };
+                    const newsItem = await newsCollection.findOne(query);
+
+                    if (!newsItem) {
+                        return res.status(404).send({ message: "News item not found" });
+                    }
+
+                    res.send(newsItem);
+                } else {
+                    // In case _id was stored as string instead of ObjectId
+                    const newsItem = await newsCollection.findOne({ _id: id });
+                    if (!newsItem) {
+                        return res.status(404).send({ message: "News item not found" });
+                    }
+                    res.send(newsItem);
+                }
+            } catch (error) {
+                console.error("Error fetching news:", error);
+                res.status(500).send({ message: "Server error" });
+            }
+        });
+
+
+
 
         // Send a ping to confirm a successful connection
         // await client.db("admin").command({ ping: 1 });
